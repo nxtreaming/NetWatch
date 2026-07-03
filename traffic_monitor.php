@@ -525,18 +525,19 @@ class TrafficMonitor {
                 $crossDayMaxGB = (float) config('traffic.crossday_max_gb', 50);
                 $crossDayHandling = 'zero_increment_skip';
                 if ($crossDayIncrement > 0) {
-                    $totalDailyUsage += $crossDayIncrement;
-                    $crossDayHandling = 'positive_increment_included';
-                    if ($crossDayIncrement >= $crossDayMaxGB) {
-                        $this->logger->warning('traffic_crossday_increment_large_but_included', [
-                            'date' => $date,
-                            'cross_day_increment_gb' => $crossDayIncrement,
-                            'crossday_max_gb' => $crossDayMaxGB,
-                        ]);
-                    } else {
+                    if ($crossDayIncrement <= $crossDayMaxGB) {
+                        $totalDailyUsage += $crossDayIncrement;
+                        $crossDayHandling = 'positive_increment_included';
                         $this->logger->debug('traffic_crossday_increment_recorded', [
                             'date' => $date,
                             'cross_day_increment_gb' => $crossDayIncrement,
+                        ]);
+                    } else {
+                        $crossDayHandling = 'positive_increment_skipped_as_anomaly';
+                        $this->logger->warning('traffic_crossday_increment_skipped_as_anomaly', [
+                            'date' => $date,
+                            'cross_day_increment_gb' => $crossDayIncrement,
+                            'crossday_max_gb' => $crossDayMaxGB,
                         ]);
                     }
                 } elseif ($crossDayIncrement < 0) {
@@ -562,11 +563,29 @@ class TrafficMonitor {
                 $firstSnapshot = $snapshots[0];
                 $increment = ($firstSnapshot['total_bytes'] - $yesterdayLastSnapshot['total_bytes']) / (1024 * 1024 * 1024);
                 
-                // 如果增量为负，说明发生了流量重置，只计算第一个快照的值
+                $maxIntervalGb = (float) config('traffic.max_interval_gb', 50);
+                
                 if ($increment < 0) {
-                    $totalDailyUsage += $firstSnapshot['total_bytes'] / (1024 * 1024 * 1024);
-                } else {
+                    $firstSnapshotTotalGb = $firstSnapshot['total_bytes'] / (1024 * 1024 * 1024);
+                    if ($firstSnapshotTotalGb <= $maxIntervalGb) {
+                        $totalDailyUsage += $firstSnapshotTotalGb;
+                    } else {
+                        $this->logger->warning('traffic_first_snapshot_reset_value_skipped_as_anomaly', [
+                            'date' => $date,
+                            'snapshot_time' => $firstSnapshot['snapshot_time'] ?? null,
+                            'snapshot_total_gb' => $firstSnapshotTotalGb,
+                            'max_interval_gb' => $maxIntervalGb,
+                        ]);
+                    }
+                } elseif ($increment <= $maxIntervalGb) {
                     $totalDailyUsage += $increment;
+                } else {
+                    $this->logger->warning('traffic_first_snapshot_increment_skipped_as_anomaly', [
+                        'date' => $date,
+                        'snapshot_time' => $firstSnapshot['snapshot_time'] ?? null,
+                        'increment_gb' => $increment,
+                        'max_interval_gb' => $maxIntervalGb,
+                    ]);
                 }
                 
                 // 从第二个快照开始计算增量
@@ -580,18 +599,39 @@ class TrafficMonitor {
             $startIndex = 1;
         }
         
-        // 计算当日各快照之间的增量
+        $maxIntervalGb = (float) config('traffic.max_interval_gb', 50);
+        $lastValidSnapshot = $startIndex > 0 && isset($snapshots[$startIndex - 1]) ? $snapshots[$startIndex - 1] : null;
+
         for ($i = $startIndex; $i < count($snapshots); $i++) {
-            if ($i > 0) {
-                $increment = ($snapshots[$i]['total_bytes'] - $snapshots[$i-1]['total_bytes']) / (1024 * 1024 * 1024);
-                
-                // 如果增量为负，说明发生了流量重置
-                if ($increment < 0) {
-                    // 只累加当前快照的值（重置后的新流量）
-                    $totalDailyUsage += $snapshots[$i]['total_bytes'] / (1024 * 1024 * 1024);
-                } else {
-                    $totalDailyUsage += $increment;
+            if ($lastValidSnapshot === null) {
+                $lastValidSnapshot = $snapshots[$i];
+                continue;
+            }
+
+            $increment = ($snapshots[$i]['total_bytes'] - $lastValidSnapshot['total_bytes']) / (1024 * 1024 * 1024);
+            $accepted = false;
+            
+            if ($increment < 0) {
+                $snapshotTotalGb = $snapshots[$i]['total_bytes'] / (1024 * 1024 * 1024);
+                if ($snapshotTotalGb <= $maxIntervalGb) {
+                    $totalDailyUsage += $snapshotTotalGb;
+                    $accepted = true;
                 }
+            } elseif ($increment <= $maxIntervalGb) {
+                $totalDailyUsage += $increment;
+                $accepted = true;
+            }
+
+            if ($accepted) {
+                $lastValidSnapshot = $snapshots[$i];
+            } else {
+                $this->logger->warning('traffic_snapshot_increment_skipped_as_anomaly', [
+                    'date' => $date,
+                    'snapshot_time' => $snapshots[$i]['snapshot_time'] ?? null,
+                    'increment_gb' => $increment,
+                    'snapshot_total_gb' => $snapshots[$i]['total_bytes'] / (1024 * 1024 * 1024),
+                    'max_interval_gb' => $maxIntervalGb,
+                ]);
             }
         }
         
@@ -726,6 +766,7 @@ class TrafficMonitor {
 
         return [
             'initial_interval_mb' => $initialIntervalGb * 1024,
+            'max_interval_mb' => (float) config('traffic.max_interval_gb', 50) * 1024,
         ];
     }
 

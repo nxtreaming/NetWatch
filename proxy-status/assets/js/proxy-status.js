@@ -95,25 +95,32 @@
     const txData = [];
     const totalData = [];
     const initialIntervalMb = Number((chartContext && chartContext.initial_interval_mb) || 0);
-    const normalizedInitialIntervalMb = initialIntervalMb > 0 ? Number(initialIntervalMb.toFixed(2)) : 0;
+    const maxIntervalMb = Number((chartContext && chartContext.max_interval_mb) || 51200);
+    const normalizedInitialIntervalMb = initialIntervalMb > 0 && initialIntervalMb <= maxIntervalMb ? Number(initialIntervalMb.toFixed(2)) : 0;
+    let lastValidSnapshot = null;
 
     for (let i = 0; i < snapshots.length; i++) {
       if (i === 0) {
         rxData.push(0);
         txData.push(0);
         totalData.push(normalizedInitialIntervalMb);
+        lastValidSnapshot = snapshots[i];
       } else {
-        let rxIncrement = (snapshots[i].rx_bytes - snapshots[i - 1].rx_bytes) / (1024 * 1024);
-        let txIncrement = (snapshots[i].tx_bytes - snapshots[i - 1].tx_bytes) / (1024 * 1024);
-        let totalIncrement = (snapshots[i].total_bytes - snapshots[i - 1].total_bytes) / (1024 * 1024);
+        let rxIncrement = (snapshots[i].rx_bytes - lastValidSnapshot.rx_bytes) / (1024 * 1024);
+        let txIncrement = (snapshots[i].tx_bytes - lastValidSnapshot.tx_bytes) / (1024 * 1024);
+        let totalIncrement = (snapshots[i].total_bytes - lastValidSnapshot.total_bytes) / (1024 * 1024);
         if (totalIncrement < 0) {
           rxIncrement = snapshots[i].rx_bytes / (1024 * 1024);
           txIncrement = snapshots[i].tx_bytes / (1024 * 1024);
           totalIncrement = snapshots[i].total_bytes / (1024 * 1024);
         }
-        rxData.push(Number(rxIncrement.toFixed(2)));
-        txData.push(Number(txIncrement.toFixed(2)));
-        totalData.push(Number(totalIncrement.toFixed(2)));
+        const accepted = totalIncrement >= 0 && totalIncrement <= maxIntervalMb;
+        rxData.push(accepted ? Number(rxIncrement.toFixed(2)) : 0);
+        txData.push(accepted ? Number(txIncrement.toFixed(2)) : 0);
+        totalData.push(accepted ? Number(totalIncrement.toFixed(2)) : 0);
+        if (accepted) {
+          lastValidSnapshot = snapshots[i];
+        }
       }
     }
 
