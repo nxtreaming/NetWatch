@@ -622,9 +622,7 @@ class TrafficMonitor {
                 $accepted = true;
             }
 
-            if ($accepted) {
-                $lastValidSnapshot = $snapshots[$i];
-            } else {
+            if (!$accepted) {
                 $this->logger->warning('traffic_snapshot_increment_skipped_as_anomaly', [
                     'date' => $date,
                     'snapshot_time' => $snapshots[$i]['snapshot_time'] ?? null,
@@ -633,6 +631,8 @@ class TrafficMonitor {
                     'max_interval_gb' => $maxIntervalGb,
                 ]);
             }
+
+            $lastValidSnapshot = $snapshots[$i];
         }
         
         return $totalDailyUsage;

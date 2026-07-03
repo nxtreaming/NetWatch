@@ -118,9 +118,7 @@
         rxData.push(accepted ? Number(rxIncrement.toFixed(2)) : 0);
         txData.push(accepted ? Number(txIncrement.toFixed(2)) : 0);
         totalData.push(accepted ? Number(totalIncrement.toFixed(2)) : 0);
-        if (accepted) {
-          lastValidSnapshot = snapshots[i];
-        }
+        lastValidSnapshot = snapshots[i];
       }
     }
 
