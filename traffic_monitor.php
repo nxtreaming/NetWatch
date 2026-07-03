@@ -922,6 +922,38 @@ class TrafficMonitor {
         ];
     }
 
+    private function calculateMonthToDateUsageForDisplay(array $todayContext): float {
+        $todayStr = date('Y-m-d');
+        $monthStart = date('Y-m-01');
+        $stats = $this->db->getTrafficStatsByDateRange($monthStart, $todayStr);
+        $total = 0.0;
+        $hasData = false;
+
+        foreach ($stats as $stat) {
+            if (!isset($stat['usage_date'])) {
+                continue;
+            }
+
+            if ($stat['usage_date'] === $todayStr) {
+                continue;
+            }
+
+            if (isset($stat['daily_usage'])) {
+                $total += max(0.0, floatval($stat['daily_usage']));
+                $hasData = true;
+            }
+        }
+
+        $total += max(0.0, floatval($todayContext['today_daily_usage_for_display'] ?? 0));
+        $hasData = $hasData || $total > 0;
+
+        if (!$hasData) {
+            return max(0.0, floatval($todayContext['today_used_bandwidth'] ?? 0));
+        }
+
+        return $total;
+    }
+
     /**
      * 构建 Proxy-Status 页面/API 的统一展示上下文
      *
@@ -940,10 +972,7 @@ class TrafficMonitor {
         );
 
         // 统一展示总量：确保与今日行保持一致，不出现“顶部 < 今日表格”的回退
-        $displayMonthlyUsed = max(
-            floatval($monthlyContext['total_traffic']),
-            floatval($todayContext['today_used_bandwidth'])
-        );
+        $displayMonthlyUsed = $this->calculateMonthToDateUsageForDisplay($todayContext);
 
         // 统一展示 RX/TX：确保 RX + TX = displayMonthlyUsed
         $monthlyRxBytes = floatval($monthlyContext['monthly_rx_bytes']);
@@ -952,16 +981,14 @@ class TrafficMonitor {
         $displayMonthlyTxBytes = $monthlyTxBytes;
 
         $rawMonthlyUsed = ($monthlyRxBytes + $monthlyTxBytes) / (1024 * 1024 * 1024);
-        if ($displayMonthlyUsed > $rawMonthlyUsed) {
-            if ($rawMonthlyUsed > 0) {
-                $scale = $displayMonthlyUsed / $rawMonthlyUsed;
-                $displayMonthlyRxBytes = $monthlyRxBytes * $scale;
-                $displayMonthlyTxBytes = $monthlyTxBytes * $scale;
-            } else {
-                // 无可用 RX/TX 基线时，退化为总量展示，保证 UI 数学关系成立
-                $displayMonthlyRxBytes = 0.0;
-                $displayMonthlyTxBytes = $displayMonthlyUsed * 1024 * 1024 * 1024;
-            }
+        if ($rawMonthlyUsed > 0) {
+            $scale = $displayMonthlyUsed / $rawMonthlyUsed;
+            $displayMonthlyRxBytes = $monthlyRxBytes * $scale;
+            $displayMonthlyTxBytes = $monthlyTxBytes * $scale;
+        } elseif ($displayMonthlyUsed > 0) {
+            // 无可用 RX/TX 基线时，退化为总量展示，保证 UI 数学关系成立
+            $displayMonthlyRxBytes = 0.0;
+            $displayMonthlyTxBytes = $displayMonthlyUsed * 1024 * 1024 * 1024;
         }
 
         return [
