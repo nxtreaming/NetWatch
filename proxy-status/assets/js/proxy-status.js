@@ -256,7 +256,7 @@
     const queryForm = document.getElementById('query-date-form');
     if (queryForm) {
       const titleElement = queryForm.closest('.chart-section').querySelector('h2');
-      if (titleElement) titleElement.textContent = '📊 最近32天流量统计';
+      if (titleElement) titleElement.textContent = '📊 最近33天流量统计';
     }
     const statsInfo = document.getElementById('stats-info');
     if (statsInfo) statsInfo.style.display = 'none';
@@ -296,7 +296,7 @@
       if (queryForm) {
         const statsSection = queryForm.closest('.chart-section');
         const titleElement = statsSection.querySelector('h2');
-        if (titleElement) titleElement.textContent = newDate ? '📊 日期范围流量统计' : '📊 最近32天流量统计';
+        if (titleElement) titleElement.textContent = newDate ? '📊 日期范围流量统计' : '📊 最近33天流量统计';
         const infoDiv = document.getElementById('stats-info');
         if (infoDiv) {
           if (newDate) {

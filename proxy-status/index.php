@@ -127,8 +127,8 @@ if ($queryDate !== null) {
     // 如果指定了日期，获取该日期前后7天的数据
     $recentStats = $trafficMonitor->getStatsAroundDate($queryDate, 7, 7);
 } else {
-    // 默认显示最近32天
-    $recentStats = $trafficMonitor->getRecentStats(32);
+    // 默认显示最近33天
+    $recentStats = $trafficMonitor->getRecentStats(33);
 }
 
 // 如果没有数据，显示默认值
@@ -301,7 +301,7 @@ $usageClass = ($percentage >= 90) ? 'danger' : (($percentage >= 75) ? 'warning' 
         <?php if (!empty($recentStats)): ?>
         <div class="chart-section">
             <div class="toolbar-row">
-                <h2 class="m-0">📊 <?php echo $queryDate ? '日期范围流量统计' : '最近32天流量统计'; ?></h2>
+                <h2 class="m-0">📊 <?php echo $queryDate ? '日期范围流量统计' : '最近33天流量统计'; ?></h2>
                 <div class="date-query-form">
                     <form id="query-date-form" method="GET" class="form-inline">
                         <label for="query-date" class="form-label">查询日期:</label>
@@ -318,7 +318,7 @@ $usageClass = ($percentage >= 90) ? 'danger' : (($percentage >= 75) ? 'warning' 
                                 id="query-back-recent"
                                 onclick="resetQueryToRecent()"
                                 class="btn btn-secondary <?php echo !$queryDate ? 'hidden' : ''; ?>">
-                            显示最近32天
+                            显示最近33天
                         </button>
                         <?php if ($snapshotDate !== date('Y-m-d')): ?>
                         <input type="hidden" name="snapshot_date" value="<?php echo htmlspecialchars($snapshotDate); ?>">

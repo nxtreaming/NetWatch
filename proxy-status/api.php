@@ -144,8 +144,8 @@ try {
                 // 获取指定日期前后7天的数据
                 $stats = $trafficMonitor->getStatsAroundDate($centerDate, 7, 7);
             } else {
-                // 获取最近32天的数据
-                $stats = $trafficMonitor->getRecentStats(32);
+                // 获取最近33天的数据
+                $stats = $trafficMonitor->getRecentStats(33);
             }
             
             // 如果结果包含今日，用实时数据替换（避免丢失 23:55~00:00 数据）
